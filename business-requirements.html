@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Requirements — Notify Platform</title>
+<style>
+:root{
+  --forest:#0B2818; --forest-deep:#082018; --green:#1F5C38; --green-light:#2E7D4F; --gold:#D4AF7A; --bronze:#B8874A;
+  --champagne:#F3E9D8; --ivory:#FFF9EF; --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;}
+body{margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--forest); color:var(--champagne); min-height:100vh; padding-bottom:60px;}
+.wrap{max-width:560px; margin:0 auto; padding:24px 18px;}
+h1{font-family:Georgia,serif; font-size:24px; margin:0 0 4px;
+  background:linear-gradient(100deg,var(--green-light) 0%,var(--gold) 25%,var(--champagne) 40%,var(--bronze) 55%,var(--green-light) 70%,var(--gold) 90%);
+  background-size:250% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:sh 6s linear infinite;}
+@keyframes sh{0%{background-position:0% 0;}100%{background-position:250% 0;}}
+p.lead{color:var(--gold); opacity:.85; font-size:13.5px; margin-top:0;}
+.card{background:linear-gradient(155deg,var(--green) 0%, var(--forest-deep) 90%); border:1px solid rgba(212,175,122,.25); border-radius:16px; padding:18px; margin-bottom:16px; box-shadow:var(--shadow);}
+.card h2{font-size:15px; color:var(--gold); text-transform:uppercase; letter-spacing:.6px; margin-bottom:12px;}
+label{display:block; font-size:12.5px; color:var(--gold); margin:12px 0 4px;}
+input,select,textarea{width:100%; padding:11px 12px; border-radius:10px; border:1px solid rgba(212,175,122,.35); background:rgba(255,249,239,.06); color:var(--ivory); font-size:14px; font-family:inherit;}
+textarea{min-height:70px; resize:vertical;}
+input[type=color]{height:44px; padding:4px; cursor:pointer;}
+.color-row{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
+.cat-item{background:rgba(212,175,122,.08); border:1px solid rgba(212,175,122,.2); border-radius:10px; padding:10px; margin-top:10px;}
+.cat-item input{margin-bottom:6px;}
+.remove-btn{background:none; border:1px solid rgba(212,175,122,.4); color:var(--gold); border-radius:8px; padding:5px 10px; font-size:11px; cursor:pointer;}
+.btn{border:none; border-radius:12px; padding:13px 16px; font-size:14px; font-weight:700; cursor:pointer; background:linear-gradient(135deg,var(--bronze),var(--gold)); color:var(--forest-deep); width:100%; box-shadow:var(--shadow); margin-top:6px;}
+.btn.outline{background:transparent; border:1px dashed var(--gold); color:var(--gold); box-shadow:none;}
+.fname{font-size:11.5px; color:var(--gold); margin-top:6px;}
+.footer-credit{text-align:center; font-size:11px; color:rgba(212,175,122,.6); padding:14px 0 0;}
+#successMsg{display:none; text-align:center; padding:60px 20px;}
+#successMsg h2{color:var(--gold); font-size:22px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="formView">
+    <h1>Business Requirements</h1>
+    <p class="lead">Tell us about your business and we'll set up your custom Notify landing page & notification categories.</p>
+
+    <!-- Netlify Forms: this static form (with matching hidden fields) lets Netlify's
+         build-time crawler register the form. We submit it via fetch/AJAX below. -->
+    <form id="reqForm" name="business-requirements" data-netlify="true" netlify-honeypot="bot-field" onsubmit="handleSubmit(event)">
+      <input type="hidden" name="form-name" value="business-requirements">
+      <p style="display:none;"><label>Don't fill this out: <input name="bot-field"></label></p>
+
+      <div class="card">
+        <h2>Business Details</h2>
+        <label>Business Name</label>
+        <input name="businessName" required>
+        <label>Contact Name</label>
+        <input name="contactName" required>
+        <label>Phone / WhatsApp</label>
+        <input name="phone" required>
+        <label>Email</label>
+        <input name="email" type="email">
+        <label>What does your business do? (short description / tagline)</label>
+        <textarea name="tagline"></textarea>
+      </div>
+
+      <div class="card">
+        <h2>Branding</h2>
+        <label>Primary Colour</label>
+        <div class="color-row">
+          <input type="color" name="colorPrimary" value="#00A0D0">
+          <input type="color" name="colorSecondary" value="#00A0C0">
+        </div>
+        <label>Background Colour</label>
+        <input type="color" name="colorBackground" value="#F4FAFB">
+        <label>Logo (optional)</label>
+        <div class="upload-row">
+          <div class="btn outline" onclick="document.getElementById('logoInput').click(); return false;">📷 Upload Logo</div>
+        </div>
+        <input type="file" id="logoInput" accept="image/*" style="display:none;" onchange="uploadLogo(this)">
+        <div class="fname" id="logoFileName">No logo uploaded — that's OK, it's optional.</div>
+        <input type="hidden" name="logoUrl" id="logoUrlField">
+      </div>
+
+      <div class="card">
+        <h2>Notification Categories</h2>
+        <p style="font-size:12px; color:var(--gold); opacity:.8; margin-top:-6px;">What kinds of notifications should customers be able to choose from? e.g. "Specials", "New Stock", "Events".</p>
+        <div id="catContainer"></div>
+        <button type="button" class="btn outline" onclick="addCategoryField()">+ Add Category</button>
+        <input type="hidden" name="categories" id="categoriesField">
+      </div>
+
+      <div class="card">
+        <h2>Anything else?</h2>
+        <label>Additional requirements or notes</label>
+        <textarea name="notes"></textarea>
+      </div>
+
+      <button type="submit" class="btn">Submit Requirements</button>
+    </form>
+    <div class="footer-credit">SALCOMS · 081 456 0431</div>
+  </div>
+
+  <div id="successMsg">
+    <h2>✓ Thank you!</h2>
+    <p style="color:var(--champagne); opacity:.85;">Your requirements have been received. We'll be in touch to set up your custom Notify page.</p>
+    <div class="footer-credit">SALCOMS · 081 456 0431</div>
+  </div>
+</div>
+
+<script>
+/* ⚠️ Same Cloudinary settings as admin panel — replace with your own */
+const CLOUDINARY_CLOUD_NAME = "dqs8dvkmt";
+const CLOUDINARY_UPLOAD_PRESET = "fk1kp4ft";
+
+let categoryCount = 0;
+function addCategoryField(){
+  categoryCount++;
+  const id = 'cat'+categoryCount;
+  const div = document.createElement('div');
+  div.className = 'cat-item';
+  div.id = id;
+  div.innerHTML = `
+    <input placeholder="Category name (e.g. Specials)" class="cat-name-input">
+    <input placeholder="Subcategories, comma separated (e.g. In-store, Online)" class="cat-sub-input">
+    <button type="button" class="remove-btn" onclick="document.getElementById('${id}').remove()">Remove</button>
+  `;
+  document.getElementById('catContainer').appendChild(div);
+}
+addCategoryField(); // start with one
+
+async function uploadLogo(input){
+  const file = input.files[0];
+  if(!file) return;
+  const nameEl = document.getElementById('logoFileName');
+  nameEl.textContent = 'Uploading…';
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+  try{
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, { method:'POST', body: fd });
+    const data = await res.json();
+    if(data.secure_url){
+      document.getElementById('logoUrlField').value = data.secure_url;
+      nameEl.textContent = '✓ ' + file.name;
+    } else {
+      nameEl.textContent = 'Upload failed — check Cloudinary preset config.';
+    }
+  }catch(e){
+    nameEl.textContent = 'Upload failed — check your connection / Cloudinary config.';
+  }
+}
+
+function encodeForm(data) {
+  return Object.keys(data).map(key => encodeURIComponent(key) + "=" + encodeURIComponent(data[key])).join("&");
+}
+
+async function handleSubmit(e){
+  e.preventDefault();
+  const form = document.getElementById('reqForm');
+
+  // collect categories into a readable JSON string for the categoriesField
+  const cats = [...document.querySelectorAll('.cat-item')].map(item=>{
+    const name = item.querySelector('.cat-name-input').value.trim();
+    const subs = item.querySelector('.cat-sub-input').value.split(',').map(s=>s.trim()).filter(Boolean);
+    return { name, subcategories: subs };
+  }).filter(c=>c.name);
+  document.getElementById('categoriesField').value = JSON.stringify(cats);
+
+  const formData = new FormData(form);
+  const payload = {};
+  formData.forEach((v,k)=> payload[k]=v);
+
+  try{
+    await fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm(payload)
+    });
+  }catch(err){
+    console.warn('Netlify Forms submit failed (expected in local preview):', err);
+  }
+
+  document.getElementById('formView').style.display = 'none';
+  document.getElementById('successMsg').style.display = 'block';
+}
+</script>
+</body>
+</html>

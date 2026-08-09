@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Business Notify</title>
+<meta name="theme-color" content="#0B2818">
+
+<!-- ======================================================================
+  BUSINESS CONFIG — this is the ONLY block you edit to customise a landing
+  page for a new business. Make a copy of this whole file per business
+  (e.g. /businesses/spaza-king/index.html) and change the values below.
+  Values submitted through business-requirements.html should be copied in
+  here by whoever manages the platform (or wired to Firestore later).
+======================================================================= -->
+<script>
+window.BUSINESS_CONFIG = {
+  businessId: "demo-business",        // unique slug, used for FCM topics + Firestore docs
+  businessName: "Your Business Name",
+  tagline: "Specials, deals & news — straight to your phone.",
+  logoUrl: "",                        // optional: Cloudinary URL. Leave blank to hide.
+  colors: {
+    primary:   "#00A0D0",
+    secondary: "#00A0C0",
+    background:"#F4FAFB",
+    cardBg:    "#FFFFFF",
+    text:      "#1F2937",
+    muted:     "#6B7280"
+  },
+  categories: [
+    { name: "Specials",  subcategories: ["In-store", "Online"] },
+    { name: "New Stock", subcategories: ["Clothing", "Groceries"] },
+    { name: "Events",    subcategories: [] }
+  ]
+};
+// Firebase + Cloudinary project settings (same across all businesses on this platform)
+window.PLATFORM_CONFIG = {
+  firebase: {
+    apiKey: "AIzaSyA_RzUGJNlPa8ImRFe0343bNePCGLgUOMY",
+    authDomain: "business-notifications-8eeb5.firebaseapp.com",
+    projectId: "business-notifications-8eeb5",
+    storageBucket: "business-notifications-8eeb5.firebasestorage.app",
+    messagingSenderId: "26513154014",
+    appId: "1:26513154014:web:cf382934019262c200074f"
+  },
+  vapidKey: "YOUR_FIREBASE_VAPID_KEY", // this project's own VAPID key — the previous one belonged to salcoms and won't work here. Firebase Console → business-notifications-8eeb5 → Project Settings → Cloud Messaging → Web Push certificates → generate/copy the key pair
+};
+</script>
+<!-- ==================================================================== -->
+
+<style>
+:root{
+  --primary: #00A0D0; --secondary:#00A0C0; --bg:#F4FAFB; --card:#FFFFFF; --text:#1F2937; --muted:#6B7280;
+  --card-coffee:#2B1B14; --card-coffee-deep:#3B2417; --card-champagne:#F3E9D8; --card-gold:#D4AF7A;
+  --shadow:0 8px 24px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body{margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:40px;}
+.wrap{max-width:520px; margin:0 auto; padding:0 16px;}
+
+header.hero{background:linear-gradient(135deg,var(--primary),var(--secondary)); color:#fff; padding:26px 18px 40px; border-radius:0 0 26px 26px; text-align:center;}
+header.hero img.logo{width:64px; height:64px; border-radius:16px; background:#fff; object-fit:contain; padding:6px; margin-bottom:10px; box-shadow:var(--shadow);}
+header.hero h1{margin:0; font-size:22px; font-weight:800;}
+header.hero p{margin:6px 0 0; font-size:13px; opacity:.9;}
+#installBtn{margin-top:14px; background:rgba(255,255,255,.22); color:#fff; border:none; border-radius:20px; padding:9px 18px; font-size:13px; font-weight:700; display:none;}
+
+main{margin-top:-22px;}
+.card{background:var(--card); border-radius:18px; padding:16px; margin-bottom:14px; box-shadow:var(--shadow);}
+.section-title{font-size:14px; font-weight:800; margin-bottom:10px;}
+
+/* Adverts feed */
+.advert{border-radius:14px; overflow:hidden; margin-bottom:12px; background:var(--bg); box-shadow:var(--shadow);}
+.advert img{width:100%; display:block; max-height:220px; object-fit:cover;}
+.advert .body{padding:12px;}
+.advert .body h3{margin:0 0 4px; font-size:15px;}
+.advert .body p{margin:0; font-size:13px; color:var(--muted);}
+.advert .doc-link{display:inline-block; margin-top:8px; font-size:12.5px; font-weight:700; color:var(--primary); text-decoration:none;}
+.empty{text-align:center; color:var(--muted); font-size:13px; padding:24px 10px;}
+
+/* Subscribe */
+.cat-block{margin-bottom:14px;}
+.cat-block .cat-name{font-weight:700; font-size:13.5px; margin-bottom:6px;}
+.sub-row{display:flex; flex-wrap:wrap; gap:8px;}
+.sub-chip{padding:8px 14px; border-radius:20px; font-size:12.5px; font-weight:700; background:var(--bg); border:1px solid #E2EEF1; color:var(--muted); cursor:pointer;}
+.sub-chip.on{background:var(--primary); color:#fff; border-color:var(--primary);}
+.btn{border:none; border-radius:14px; padding:13px 16px; font-size:14px; font-weight:700; cursor:pointer; background:linear-gradient(135deg,var(--primary),var(--secondary)); color:#fff; width:100%; box-shadow:var(--shadow);}
+.status-line{font-size:12px; color:var(--muted); margin-top:8px; text-align:center;}
+
+.footer-credit{text-align:center; font-size:11px; color:var(--muted); padding:18px 0 4px;}
+
+/* ===== NOTIFICATION CARD (fixed coffee-brown / champagne-ivory, per spec) ===== */
+#notifyCardBg{
+  position:fixed; inset:0; background:rgba(20,12,9,.75); display:none;
+  align-items:center; justify-content:center; z-index:9999; padding:14px;
+}
+#notifyCardBg.open{display:flex;}
+#notifyCard{
+  width:100%; max-width:480px; max-height:92vh; overflow-y:auto;
+  background:linear-gradient(165deg, var(--card-coffee-deep) 0%, var(--card-coffee) 100%);
+  border:1px solid rgba(212,175,122,.35); border-radius:22px; padding:0;
+  box-shadow:0 20px 60px rgba(0,0,0,.5); position:relative; color:var(--card-champagne);
+}
+#notifyCard .closeX{
+  position:absolute; top:12px; right:12px; width:38px; height:38px; border-radius:50%;
+  background:rgba(243,233,216,.15); border:1px solid rgba(212,175,122,.4); color:var(--card-champagne);
+  font-size:20px; font-weight:800; z-index:2;
+}
+#notifyCard img.notifyImg{width:100%; max-height:280px; object-fit:cover; border-radius:22px 22px 0 0; display:block;}
+#notifyCard .content{padding:24px 22px 28px;}
+#notifyCard .content h2{font-size:26px; line-height:1.25; margin:0 0 12px; font-family:Georgia,'Times New Roman',serif; color:var(--card-champagne);}
+#notifyCard .content p{font-size:18px; line-height:1.5; margin:0 0 18px; color:var(--card-champagne);}
+#notifyCard .doc-btn{display:inline-block; background:linear-gradient(135deg,#B8874A,var(--card-gold)); color:var(--card-coffee); font-weight:800; font-size:15px; padding:12px 18px; border-radius:12px; text-decoration:none;}
+#notifyCard .biz-tag{font-size:12px; opacity:.7; margin-top:18px; letter-spacing:.5px; text-transform:uppercase;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <button id="installBtn" onclick="installApp()">⬇ Install App</button>
+  <img class="logo" id="bizLogo" style="display:none;">
+  <h1 id="bizName">Business Name</h1>
+  <p id="bizTagline">Tagline</p>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="card">
+      <div class="section-title">Latest Specials</div>
+      <div id="advertsFeed"><div class="empty">No specials posted yet — check back soon.</div></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Get Notified</div>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:-4px;">Choose exactly what you want to hear about — nothing else.</p>
+      <div id="categoryList"></div>
+      <button class="btn" onclick="saveSubscriptions()">Save My Preferences</button>
+      <div class="status-line" id="subStatus"></div>
+    </div>
+
+    <div class="footer-credit">SALCOMS · 081 456 0431</div>
+  </div>
+</main>
+
+<!-- Notification card overlay -->
+<div id="notifyCardBg">
+  <div id="notifyCard">
+    <button class="closeX" onclick="closeNotifyCard()">✕</button>
+    <img class="notifyImg" id="notifyImg" style="display:none;">
+    <div class="content">
+      <h2 id="notifyTitle"></h2>
+      <p id="notifyBody"></p>
+      <a class="doc-btn" id="notifyDocLink" href="#" target="_blank" style="display:none;">📄 View Document</a>
+      <div class="biz-tag" id="notifyBizTag"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+const CFG = window.BUSINESS_CONFIG;
+const PLATFORM = window.PLATFORM_CONFIG;
+
+/* ---- Apply business colours + branding ---- */
+const root = document.documentElement.style;
+root.setProperty('--primary', CFG.colors.primary);
+root.setProperty('--secondary', CFG.colors.secondary);
+root.setProperty('--bg', CFG.colors.background);
+root.setProperty('--card', CFG.colors.cardBg);
+root.setProperty('--text', CFG.colors.text);
+root.setProperty('--muted', CFG.colors.muted);
+document.getElementById('bizName').textContent = CFG.businessName;
+document.getElementById('bizTagline').textContent = CFG.tagline;
+document.title = CFG.businessName + " — Notify";
+if(CFG.logoUrl){
+  const logo = document.getElementById('bizLogo');
+  logo.src = CFG.logoUrl; logo.style.display = 'block';
+}
+
+/* ---- Category subscribe UI ---- */
+const selected = new Set(JSON.parse(localStorage.getItem('notify_subs_'+CFG.businessId) || '[]'));
+const catList = document.getElementById('categoryList');
+catList.innerHTML = CFG.categories.map(cat=>{
+  const subs = cat.subcategories && cat.subcategories.length ? cat.subcategories : [cat.name];
+  return `<div class="cat-block">
+    <div class="cat-name">${cat.name}</div>
+    <div class="sub-row">
+      ${subs.map(s=>{
+        const topic = topicName(cat.name, s);
+        return `<div class="sub-chip ${selected.has(topic)?'on':''}" data-topic="${topic}" onclick="toggleSub(this)">${s}</div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}).join('');
+function topicName(cat, sub){
+  return (CFG.businessId+'_'+cat+'_'+sub).toLowerCase().replace(/[^a-z0-9_]+/g,'_');
+}
+window.toggleSub = function(el){
+  const t = el.dataset.topic;
+  if(selected.has(t)){ selected.delete(t); el.classList.remove('on'); }
+  else { selected.add(t); el.classList.add('on'); }
+};
+
+/* ---- Firebase init ---- */
+let app, db, messaging;
+try{
+  app = initializeApp(PLATFORM.firebase);
+  db = getFirestore(app);
+} catch(e){ console.warn('Firebase not configured yet', e); }
+
+/* ---- Load adverts feed ---- */
+async function loadAdverts(){
+  const feed = document.getElementById('advertsFeed');
+  if(!db){ return; }
+  try{
+    const q = query(collection(db,'notify_adverts'), where('businessId','==',CFG.businessId), orderBy('createdAt','desc'), limit(10));
+    const snap = await getDocs(q);
+    if(snap.empty){ return; }
+    feed.innerHTML = snap.docs.map(d=>{
+      const a = d.data();
+      return `<div class="advert">
+        ${a.imageUrl?`<img src="${a.imageUrl}" loading="lazy">`:''}
+        <div class="body">
+          <h3>${a.title||''}</h3>
+          <p>${a.body||''}</p>
+          ${a.docUrl?`<a class="doc-link" href="${a.docUrl}" target="_blank">📄 View document</a>`:''}
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e){ console.warn('Could not load adverts', e); }
+}
+loadAdverts();
+
+/* ---- Push notifications: subscribe via Netlify function ---- */
+async function saveSubscriptions(){
+  const topics = [...selected];
+  localStorage.setItem('notify_subs_'+CFG.businessId, JSON.stringify(topics));
+  const statusEl = document.getElementById('subStatus');
+  try{
+    if(!('serviceWorker' in navigator) || !('Notification' in window)){
+      statusEl.textContent = 'Preferences saved on this device.'; return;
+    }
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ statusEl.textContent = 'Enable notifications in your browser settings to receive alerts.'; return; }
+    const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    messaging = getMessaging(app);
+    const token = await getToken(messaging, { vapidKey: PLATFORM.vapidKey, serviceWorkerRegistration: reg });
+    await fetch('/.netlify/functions/subscribe-topic', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ token, topics })
+    });
+    statusEl.textContent = '✓ You\'re subscribed! You\'ll get notified about your chosen updates.';
+  } catch(e){
+    console.warn(e);
+    statusEl.textContent = 'Preferences saved. (Push setup needs the platform\'s Firebase keys configured.)';
+  }
+}
+window.saveSubscriptions = saveSubscriptions;
+
+/* ---- Foreground message → show as in-app card, never auto-navigate ---- */
+function showNotifyCard(payload){
+  const d = payload.data || payload;
+  document.getElementById('notifyTitle').textContent = d.title || (payload.notification && payload.notification.title) || '';
+  document.getElementById('notifyBody').textContent = d.body || (payload.notification && payload.notification.body) || '';
+  const img = document.getElementById('notifyImg');
+  const imageUrl = d.imageUrl || (payload.notification && payload.notification.image);
+  if(imageUrl){ img.src = imageUrl; img.style.display='block'; } else { img.style.display='none'; }
+  const docLink = document.getElementById('notifyDocLink');
+  if(d.docUrl){ docLink.href = d.docUrl; docLink.style.display='inline-block'; } else { docLink.style.display='none'; }
+  document.getElementById('notifyBizTag').textContent = CFG.businessName;
+  document.getElementById('notifyCardBg').classList.add('open');
+}
+window.closeNotifyCard = function(){ document.getElementById('notifyCardBg').classList.remove('open'); };
+
+if(app){
+  try{
+    messaging = getMessaging(app);
+    onMessage(messaging, (payload)=> showNotifyCard(payload));
+  }catch(e){}
+}
+// If the service worker (background) received a click, it posts a message here
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', (event)=>{
+    if(event.data && event.data.type === 'SHOW_NOTIFY_CARD'){ showNotifyCard(event.data.payload); }
+  });
+}
+
+/* ---- PWA install ---- */
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault(); deferredPrompt = e;
+  document.getElementById('installBtn').style.display='inline-block';
+});
+window.installApp = function(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBtn').style.display='none'; });
+};
+
+/* ---- Manifest (per-business, generated at runtime) ---- */
+(function setupManifest(){
+  const manifest = {
+    name: CFG.businessName, short_name: CFG.businessName.slice(0,12), start_url: ".",
+    display: "standalone", background_color: CFG.colors.background, theme_color: CFG.colors.primary,
+    icons: CFG.logoUrl ? [
+      { src: CFG.logoUrl, sizes: "192x192", type: "image/png" },
+      { src: CFG.logoUrl, sizes: "512x512", type: "image/png" }
+    ] : [
+      { src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2300A0D0'/%3E%3C/svg%3E", sizes:"192x192", type:"image/svg+xml" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const link = document.createElement('link'); link.rel='manifest'; link.href = URL.createObjectURL(blob);
+  document.head.appendChild(link);
+})();
+</script>
+</body>
+</html>

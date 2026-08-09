@@ -1,0 +1,2 @@
+User-agent: *
+Disallow: /admin-x7f2k9/
